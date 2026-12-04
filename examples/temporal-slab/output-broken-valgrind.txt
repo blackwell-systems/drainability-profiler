@@ -33,7 +33,7 @@ Epochs closed:    20
 Drainable:        1 (5.0%)
 Pinned:           19
 
-Conclusion: Structural leak detected!
+Conclusion: Structural retention detected!
   - RSS grew 0.6 MB over 30 seconds
   - DSR = 5.0% (many epochs pinned by sessions)
   - All objects freed (Valgrind would report zero leaks)

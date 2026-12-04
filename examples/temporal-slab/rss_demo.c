@@ -343,7 +343,7 @@ int main(int argc, char **argv) {
     printf("\n");
 
     if (broken) {
-        printf("Conclusion: Structural leak detected!\n");
+        printf("Conclusion: Structural retention detected!\n");
         printf("  - RSS grew %.1f MB over %d seconds\n", growth_mb, DURATION_SECONDS);
         printf("  - DSR = %.1f%% (many epochs pinned by sessions)\n", snap.dsr * 100.0);
         printf("  - All objects freed (Valgrind would report zero leaks)\n");

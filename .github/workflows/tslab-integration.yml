@@ -142,7 +142,7 @@ jobs:
         FIXED_PASS=0
 
         if (( $(echo "$BROKEN_DSR < 15.0" | bc -l) )); then
-          echo "✓ Broken mode DSR < 15% (structural leak detected)"
+          echo "✓ Broken mode DSR < 15% (structural retention detected)"
           BROKEN_PASS=1
         else
           echo "✗ Broken mode DSR = ${BROKEN_DSR}% (expected < 15%)"

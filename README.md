@@ -3,9 +3,11 @@
 [![Blackwell Systems™](https://raw.githubusercontent.com/blackwell-systems/blackwell-docs-theme/main/badge-trademark.svg)](https://github.com/blackwell-systems)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.18653776.svg)](https://doi.org/10.5281/zenodo.18653776)
 
-**Part of the [Drainability Project](https://github.com/blackwell-systems/drainability)** – Theory, measurement tools, and validation for structural memory leaks
+**Part of the [Drainability Project](https://github.com/blackwell-systems/drainability)** – Theory and measurement tools for memory retention in coarse-grained allocators
 
-A lightweight C library for detecting structural memory leaks in coarse-grained allocators by measuring drainability at runtime. Helps you answer: **"Why does my service leak memory when Valgrind says it doesn't?"**
+A lightweight C library that measures, at runtime, whether the slabs, arenas or epochs of a coarse-grained allocator can be reclaimed when they close, and which allocations pin the ones that cannot. Helps you answer: **"Why does my service hold far more memory than its live data when Valgrind reports no leaks?"**
+
+libdrainprof is not a drop-in tool: the allocator calls it when granules open and close and on each allocation and free (see [Quick Integration](#quick-integration)).
 
 ## Try It in 60 Seconds
 
@@ -44,7 +46,7 @@ Epochs closed:    20
 Drainable:        1 (5.0%)   ← Only 1 epoch can reclaim memory
 Pinned:           19          ← 19 epochs blocked by session lifetimes
 
-Conclusion: Structural leak detected!
+Conclusion: Structural retention detected!
   - DSR = 5.0% (many epochs pinned by sessions)
   - All objects freed (Valgrind would report zero leaks) ✓
   - But epochs can't be reclaimed until sessions timeout
@@ -53,10 +55,10 @@ Conclusion: Structural leak detected!
   VERDICT
 =========================================
 ✓ Valgrind:     0 bytes leaked
-✗ libdrainprof: DSR=5%, structural leak detected
+✗ libdrainprof: DSR=5%, structural retention detected
 ```
 
-Same binary. All objects freed. Valgrind clean. But 95% of epochs are pinned and non-drainable. **This is what traditional leak detectors miss.**
+Same binary. All objects freed. Valgrind clean. But 95% of epochs are pinned at close and cannot be reclaimed until the sessions holding them end. **Object-level leak detectors don't report this, because every object is eventually freed.**
 
 **Full terminal outputs:** See complete 30-second runs with DSR progression in [`examples/temporal-slab/`](examples/temporal-slab/):
 - `output-broken.txt` / `output-broken-valgrind.txt` - Watch DSR drop from 100% → 5%
@@ -64,7 +66,7 @@ Same binary. All objects freed. Valgrind clean. But 95% of epochs are pinned and
 
 ## Why This Matters
 
-Many allocators use coarse-grained reclamation (slabs, arenas, epochs) that can only return memory when completely empty. A single long-lived allocation pins the entire granule, even if 99% of objects are freed. Valgrind reports "no leaks" because objects are eventually freed, but the allocator can't reclaim memory until lifetimes align. In production, this manifests as RSS growth that takes days to appear and is invisible to traditional tools. libdrainprof detects it in CI with <2ns overhead.
+Many allocators use coarse-grained reclamation (slabs, arenas, epochs) that can only return memory when completely empty. A single long-lived allocation pins the entire granule, even if 99% of objects are freed. Valgrind reports "no leaks" because objects are eventually freed, but the allocator can't reclaim a granule until its last object is freed. In production, this shows up as resident memory well above live data. The retention is bounded (by the number of pinning objects times the granule size), but it can be many times the live data. Granule-level tools such as `/proc/slabinfo` show the symptom; libdrainprof measures it directly at <2ns per allocation, and its diagnostic mode reports the allocation sites that pin granules.
 
 ## Quick Integration
 
@@ -89,7 +91,7 @@ See [docs/API.md](docs/API.md) for full API reference and [docs/INTEGRATION.md](
 
 ## What is Drainability?
 
-**Drainability** measures whether allocator granules (slabs/arenas/epochs) can reclaim memory at their natural boundaries. A structural leak occurs when all individual objects are freed (Valgrind clean), but granules remain pinned by lifetime mismatches. **DSR = drainable_closes / total_closes** quantifies this: 100% means perfect, <50% indicates severe structural leaks.
+**Drainability** measures whether allocator granules (slabs/arenas/epochs) can reclaim memory at their natural boundaries. Structural retention occurs when objects are eventually freed (Valgrind clean), but granules stay pinned at close because a few of their objects outlive them. **DSR = drainable_closes / total_closes** quantifies this: 100% means every granule could be reclaimed when it closed; below 50% means most were pinned.
 
 Full explanation: [Research paper](https://doi.org/10.5281/zenodo.18653776)
 
@@ -102,7 +104,7 @@ Full explanation: [Research paper](https://doi.org/10.5281/zenodo.18653776)
 
 ## Real-World Validation
 
-**Redis 7.2 + jemalloc instrumentation:** Demonstrated structural fragmentation on production workload. After populating 100K keys and deleting 50% (freeing 195K objects), **0% of slabs became reclaimable** — all 256 slabs remained pinned by scattered surviving allocations. See [`examples/redis/`](examples/redis/) for patches and reproduction steps, or clone the [instrumented fork](https://github.com/blackwell-systems/redis-drainprof).
+**Redis 7.2 + jemalloc instrumentation:** Demonstrated structural fragmentation on a Redis workload. After populating 100K keys and deleting 50% (freeing 195K objects), **0% of slabs became reclaimable** — all 256 slabs remained pinned by scattered surviving allocations. See [`examples/redis/`](examples/redis/) for patches and reproduction steps, or clone the [instrumented fork](https://github.com/blackwell-systems/redis-drainprof).
 
 ## Installation
 
@@ -121,7 +123,7 @@ Requires: C11 compiler, POSIX threads, Linux (RSS tracking) or macOS (developmen
 - [API Reference](docs/API.md) - Complete function documentation
 - [Integration Guide](docs/INTEGRATION.md) - Patterns for slab/arena/epoch allocators
 - [Examples](examples/) - Working code for basic, diagnostic, and temporal-slab integration
-- [Research Paper](https://doi.org/10.5281/zenodo.18653776) - Drainability theory and theorem proofs
+- [Paper](https://doi.org/10.5281/zenodo.18653776) - Drainability: bounds, the occupancy model, and experiments on jemalloc, mimalloc and real programs
 
 ## Performance
 
@@ -139,8 +141,8 @@ See [docs/PERFORMANCE.md](docs/PERFORMANCE.md) for benchmark details.
 
 ```bibtex
 @techreport{blackwell2026drainability,
-  title   = {Drainability: When Coarse-Grained Memory Reclamation
-             Produces Bounded Retention},
+  title   = {Drainability: Lifetime Alignment and Retention
+             Amplification in Coarse-Grained Memory Reclamation},
   author  = {Blackwell, Dayna},
   year    = {2026},
   doi     = {10.5281/zenodo.18653776},
