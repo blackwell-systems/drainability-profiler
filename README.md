@@ -104,7 +104,7 @@ Full explanation: [Research paper](https://doi.org/10.5281/zenodo.18653776)
 
 ## Real-World Validation
 
-**Redis 7.2 + jemalloc instrumentation:** Demonstrated structural fragmentation on a Redis workload. After populating 100K keys and deleting 50% (freeing 195K objects), **0% of slabs became reclaimable** — all 256 slabs remained pinned by scattered surviving allocations. See [`examples/redis/`](examples/redis/) for patches and reproduction steps, or clone the [instrumented fork](https://github.com/blackwell-systems/redis-drainprof).
+**Redis 7.2 + jemalloc instrumentation:** Demonstrated structural fragmentation on a Redis workload. After populating 100K keys and deleting 50% (freeing 195K objects), **0% of slabs became reclaimable** — all 256 slabs remained pinned by scattered surviving allocations. See [`examples/redis/`](examples/redis/) for the patch and reproduction steps.
 
 ## Installation
 

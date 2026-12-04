@@ -65,10 +65,6 @@ mem_drainprof_malloc_fastpath_calls:74567  # Allocations via malloc fastpath
 mem_drainprof_free_fastpath_calls:60666    # Deallocations via free fastpath
 ```
 
-## Reference Implementation
-
-Working fork with instrumentation: https://github.com/blackwell-systems/redis-drainprof
-
 ## How It Works
 
 The instrumentation uses symmetric fastpath hooks:
